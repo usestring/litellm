@@ -22,6 +22,7 @@ SEARCH_PROVIDERS = [
     "apiserpent",
     "tinyfish",
     "nimble",
+    "usestring",
 ]
 
 ALLOWED_FILES_IN_LLMS_FOLDER = [

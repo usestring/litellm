@@ -28793,6 +28793,15 @@
             "notes": "Seltz POST /v1/search Base tier. $3 per 1,000 searches. https://docs.seltz.ai/pricing"
         }
     },
+    "usestring/search": {
+        "input_cost_per_query": 0.0012,
+        "litellm_provider": "usestring",
+        "mode": "search",
+        "source": "https://usestring.ai/docs/get-started/pricing",
+        "metadata": {
+            "notes": "String POST /v1/search at the pay-as-you-go Starter rate, $1.20 per 1,000 searches. Each Google results page that answers is billed as one search, and aiOverview bills one more. https://usestring.ai/docs/get-started/pricing"
+        }
+    },
     "perplexity/search": {
         "input_cost_per_query": 0.005,
         "litellm_provider": "perplexity",

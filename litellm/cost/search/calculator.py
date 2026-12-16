@@ -12,6 +12,7 @@ from pydantic import TypeAdapter, ValidationError
 
 import litellm
 from litellm import verbose_logger
+from litellm.cost.search.providers.usestring import USESTRING_PROVIDER, usestring_billed_searches
 from litellm.cost.shared.constants import ATTRIBUTE_VALUE, NO_HIDDEN_VALUE, SupportsGetWithDefault
 from litellm.cost.shared.model_resolution import configured_search_cost_per_query
 from litellm.cost.shared.response_costs import adjusted_stored_cost, model_is_none_error
@@ -163,7 +164,13 @@ def search_provider_cost_per_query(
     return (total_cost, 0.0)  # (input_cost, output_cost)
 
 
-def _number_of_queries(optional_params: Mapping[str, object] | None) -> int:
+def _number_of_queries(
+    optional_params: Mapping[str, object] | None,
+    custom_llm_provider: str | None,
+    search_response: SearchResponse | None,
+) -> int:
+    if custom_llm_provider == USESTRING_PROVIDER:
+        return usestring_billed_searches(optional_params, search_response)
     query: Final = optional_params.get("query") if optional_params is not None else None
     return len(query) if isinstance(query, list) else 1
 
@@ -196,7 +203,8 @@ def _priced_search_cost(
     data_residency: str | None,
     litellm_logging_obj: LitellmLoggingObject | None,
 ) -> float:
-    number_of_queries: Final = _number_of_queries(optional_params)
+    search_response: Final = completion_response if isinstance(completion_response, SearchResponse) else None
+    number_of_queries: Final = _number_of_queries(optional_params, custom_llm_provider, search_response)
     search_model: Final = f"{custom_llm_provider}/search" if custom_llm_provider and "/" not in model else model
     query_cost, output_cost = (
         (number_of_queries * configured_cost_per_query, 0.0)
@@ -206,7 +214,7 @@ def _priced_search_cost(
             custom_llm_provider=custom_llm_provider,
             number_of_queries=number_of_queries,
             optional_params=optional_params,
-            search_response=completion_response if isinstance(completion_response, SearchResponse) else None,
+            search_response=search_response,
         )
     )
     return adjusted_stored_cost(

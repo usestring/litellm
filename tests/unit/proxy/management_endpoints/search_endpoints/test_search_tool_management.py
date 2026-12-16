@@ -40,6 +40,16 @@ def test_dashboard_discovers_seltz_with_its_display_name() -> None:
     ]
 
 
+def test_dashboard_discovers_string_with_its_display_name() -> None:
+    with _override_auth(UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN)):
+        response: Final = client.get("/search_tools/ui/available_providers")
+
+    assert response.status_code == 200, response.text
+    assert [provider for provider in response.json()["providers"] if provider["provider_name"] == "usestring"] == [
+        {"provider_name": "usestring", "ui_friendly_name": "String"}
+    ]
+
+
 def test_dashboard_discovers_webiq_with_its_display_name() -> None:
     with _override_auth(UserAPIKeyAuth(user_role=LitellmUserRoles.PROXY_ADMIN)):
         response: Final = client.get("/search_tools/ui/available_providers")

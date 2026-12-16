@@ -5044,6 +5044,7 @@ class SearchProviders(str, Enum):
     BING_GROUNDING = "bing_grounding"
     WEBIQ = "webiq"
     DEEPSEEK = "deepseek"
+    USESTRING = "usestring"
     XAI = "xai"
     LITELLM_PROXY = "litellm_proxy"
 

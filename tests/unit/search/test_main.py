@@ -15,6 +15,7 @@ from litellm.litellm_core_utils.litellm_logging import Logging
 EXA_SEARCH_URL: Final = "https://api.exa.ai/search"
 TAVILY_SEARCH_URL: Final = "https://api.tavily.com/search"
 LINKUP_SEARCH_URL: Final = "https://api.linkup.so/v1/search"
+STRING_SEARCH_URL: Final = "https://request.usestring.ai/v1/search"
 SEARCH_MODE_PRICES: Final = {
     "tavily/search": 0.002,
     "tavily/search-advanced": 0.007,
@@ -67,6 +68,54 @@ def test_webiq_search_reports_the_catalog_query_cost(respx_mock: respx.MockRoute
     assert response._hidden_params["response_cost"] == pytest.approx(
         litellm.model_cost["webiq/search"]["input_cost_per_query"]
     )
+
+
+@pytest.mark.usefixtures("_local_model_cost_map")
+@pytest.mark.parametrize(
+    ("params", "paging", "billed_searches"),
+    [
+        ({}, None, 1),
+        ({"max_results": 25}, {"pages": 3, "complete": True, "stoppedBy": "search_count"}, 3),
+        ({"aiOverview": True}, None, 2),
+        ({"max_results": 25, "aiOverview": True}, {"pages": 3, "complete": True, "stoppedBy": "search_count"}, 4),
+    ],
+)
+def test_string_search_bills_each_results_page_string_reports(
+    respx_mock: respx.MockRouter,
+    params: dict[str, object],
+    paging: dict[str, object] | None,
+    billed_searches: int,
+) -> None:
+    respx_mock.post(STRING_SEARCH_URL).respond(
+        json={"results": [], "zeroResults": False, **({"paging": paging} if paging is not None else {})}
+    )
+    per_search: Final = litellm.model_cost["usestring/search"]["input_cost_per_query"]
+
+    response: Final = litellm.search(
+        query="litellm release notes", search_provider="usestring", api_key="test-string-key", **params
+    )
+
+    assert per_search > 0
+    assert response._hidden_params["response_cost"] == pytest.approx(billed_searches * per_search)
+
+
+@pytest.mark.usefixtures("_local_model_cost_map")
+def test_string_search_tool_price_is_charged_for_each_results_page(respx_mock: respx.MockRouter) -> None:
+    respx_mock.post(STRING_SEARCH_URL).respond(
+        json={"results": [], "zeroResults": False, "paging": {"pages": 2, "complete": True, "stoppedBy": "search_count"}}
+    )
+    configured_price: Final = 0.0007
+
+    response: Final = litellm.search(
+        query="litellm release notes",
+        search_provider="usestring",
+        api_key="test-string-key",
+        max_results=15,
+        input_cost_per_query=configured_price,
+        litellm_logging_obj=_proxy_style_logging_obj(),
+    )
+
+    assert response._hidden_params["response_cost"] == pytest.approx(2 * configured_price)
 
 
 @pytest.mark.usefixtures("_local_model_cost_map")
